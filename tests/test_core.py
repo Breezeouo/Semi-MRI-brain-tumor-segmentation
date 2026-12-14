@@ -155,3 +155,18 @@ def test_lesion_table_and_remap():
     assert rows[0]["volume_ml"] == round(3 * 8 * 8 * 2 / 1000, 3)
     v2 = np.array([0, 1, 2], np.uint8)
     assert remap(v2, {1: 1, 2: 3}).tolist() == [0, 1, 3]
+
+
+def test_bundle_with_partial_folds(tmp_path):
+    from semiseg.inference.bundle import load_bundles
+
+    b = tmp_path / "M"
+    (b / "fold_0").mkdir(parents=True)
+    (b / "fold_0" / "weights.pth").write_bytes(b"x")
+    (b / "model.json").write_text(json.dumps({"name": "M", "channels": ["t1c"], "label_map": {"1": 1}, "folds": ["0", "1", "2"],
+                                              "default_folds": ["0"]}), encoding="utf-8")
+    (tmp_path / "Empty").mkdir()
+    (tmp_path / "Empty" / "model.json").write_text(json.dumps({"name": "E", "channels": ["t1c"], "folds": ["0"]}), encoding="utf-8")
+    bundles = load_bundles(tmp_path)
+    assert [x.name for x in bundles] == ["M"]
+    assert bundles[0].folds == ["0"] and bundles[0].default_folds == ["0"]

@@ -109,11 +109,14 @@ def load_bundles(models_dir: str | Path) -> list[ModelBundle]:
     for mj in sorted(root.glob("*/model.json")):
         try:
             meta = json.loads(mj.read_text(encoding="utf-8"))
-            b = ModelBundle(mj.parent, meta)
-            if all((b.folder / f"fold_{f}" / "weights.pth").exists() for f in b.folds) and b.folds:
-                out.append(b)
         except Exception:
             continue
+        # folds may be installed separately (e.g. V2 fold 0 first, folds 1-4 later): use what is on disk
+        present = [str(f) for f in meta.get("folds", []) if (mj.parent / f"fold_{f}" / "weights.pth").exists()]
+        if not present:
+            continue
+        default = [f for f in (str(x) for x in meta.get("default_folds", present[:1])) if f in present] or present[:1]
+        out.append(ModelBundle(mj.parent, dict(meta, folds=present, default_folds=default, folds_declared=meta.get("folds", []))))
     return out
 
 
