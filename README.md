@@ -46,6 +46,7 @@ python -m semiseg --selftest models   # 檢查安裝與模型
 
 架構與模型格式：[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)、[docs/MODELS.md](docs/MODELS.md)。
 
-## 注意
+## 授權與注意
 
+程式碼採 MIT 授權（見 LICENSE）；模型權重另有其訓練資料的使用條款，見 [docs/MODELS.md](docs/MODELS.md)。
 僅供研究與資料集建置使用，不是醫療器材，模型輸出必須由人員確認。
