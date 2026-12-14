@@ -1,0 +1,9 @@
+# Install PyTorch first for your platform (CPU build is enough):
+#   Windows/Linux: pip install torch --index-url https://download.pytorch.org/whl/cpu
+#   macOS:         pip install torch
+PySide6>=6.6
+SimpleITK>=2.3
+pydicom>=2.4
+numpy>=1.24
+scipy>=1.10
+nnunetv2>=2.5

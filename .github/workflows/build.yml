@@ -1,0 +1,80 @@
+name: test-and-build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - name: Install (CPU PyTorch)
+        run: |
+          sudo apt-get update && sudo apt-get install -y libegl1 libxkbcommon0 libgl1
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+          pip install -r requirements.txt pytest
+      - name: Tests
+        env: {QT_QPA_PLATFORM: offscreen}
+        run: python -m pytest -q tests
+
+  build:
+    needs: test
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            name: windows-x64
+          - os: macos-14
+            name: macos-arm64
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12"}
+      - name: Install (CPU PyTorch)
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" = "Windows" ]; then pip install torch --index-url https://download.pytorch.org/whl/cpu; else pip install torch; fi
+          pip install -r requirements.txt "pyinstaller>=6.3"
+      - name: Freeze
+        run: pyinstaller packaging/semiseg.spec --noconfirm
+      - name: Self-test of the frozen program
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" = "Windows" ]; then dist/SemiSeg/SemiSeg-cli.exe --selftest; else dist/SemiSeg/SemiSeg-cli --selftest; fi
+      - name: Windows installer
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          choco install innosetup -y --no-progress
+          $v = (python -c "import semiseg; print(semiseg.__version__)")
+          & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" "/DMyAppVersion=$v" packaging\windows\semiseg.iss
+          Compress-Archive -Path dist\SemiSeg -DestinationPath "dist\SemiSeg-$v-windows-x64-portable.zip"
+      - name: macOS disk image
+        if: runner.os == 'macOS'
+        run: |
+          v=$(python -c "import semiseg; print(semiseg.__version__)")
+          hdiutil create -volname SemiSeg -srcfolder dist/SemiSeg.app -ov -format UDZO "dist/SemiSeg-$v-macos-arm64.dmg"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SemiSeg-${{ matrix.name }}
+          path: |
+            dist/*.exe
+            dist/*.zip
+            dist/*.dmg
+          if-no-files-found: error
+      - name: Release (tags only)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/*.exe
+            dist/*.zip
+            dist/*.dmg

@@ -1,0 +1,23 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "semiseg"
+dynamic = ["version"]
+description = "Semi-automatic brain tumour segmentation for building BraTS-format datasets (nnU-Net, CPU-friendly desktop app)"
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = ["PySide6>=6.6", "SimpleITK>=2.3", "pydicom>=2.4", "numpy>=1.24", "scipy>=1.10", "nnunetv2>=2.5", "torch>=2.1"]
+
+[project.optional-dependencies]
+dev = ["pytest", "pyinstaller>=6.3"]
+
+[project.gui-scripts]
+semiseg = "semiseg.app:main"
+
+[tool.setuptools.dynamic]
+version = {attr = "semiseg.__version__"}
+
+[tool.setuptools.packages.find]
+include = ["semiseg*"]
