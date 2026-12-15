@@ -3,6 +3,11 @@
 #ifndef MyAppVersion
   #define MyAppVersion "0.1.0"
 #endif
+; Folder made by pyinstaller. CI passes a short drive path (/DAppSource=S:\SemiSeg) because the frozen torch and
+; nnunetv2 files are up to 140 characters deep, which exceeds the Windows 260-character path limit under a long checkout path.
+#ifndef AppSource
+  #define AppSource "..\..\dist\SemiSeg"
+#endif
 [Setup]
 AppId={{6F1C2A57-3E0B-4D8B-9C1E-5E7A2B0C9D41}
 AppName=SemiSeg
@@ -28,7 +33,7 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"
 
 [Files]
-Source: "..\..\dist\SemiSeg\*"; DestDir: "{app}"; Flags: recursesubdirs ignoreversion
+Source: "{#AppSource}\*"; DestDir: "{app}"; Flags: recursesubdirs ignoreversion
 
 [Dirs]
 Name: "{app}\models"

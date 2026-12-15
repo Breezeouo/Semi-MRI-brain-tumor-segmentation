@@ -58,8 +58,12 @@ jobs:
         run: |
           choco install innosetup -y --no-progress
           $v = (python -c "import semiseg; print(semiseg.__version__)")
-          & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" "/DMyAppVersion=$v" packaging\windows\semiseg.iss
-          Compress-Archive -Path dist\SemiSeg -DestinationPath "dist\SemiSeg-$v-windows-x64-portable.zip"
+          # Map dist to a drive letter so no path exceeds 260 characters (the checkout path alone is ~130).
+          subst S: "$PWD\dist"
+          & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" "/DMyAppVersion=$v" "/DAppSource=S:\SemiSeg" packaging\windows\semiseg.iss
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          Compress-Archive -Path S:\SemiSeg -DestinationPath "dist\SemiSeg-$v-windows-x64-portable.zip"
+          subst S: /D
       - name: macOS disk image
         if: runner.os == 'macOS'
         run: |
