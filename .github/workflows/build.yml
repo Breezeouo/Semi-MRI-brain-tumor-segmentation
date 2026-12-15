@@ -34,7 +34,7 @@ jobs:
         include:
           - os: windows-latest
             name: windows-x64
-          - os: macos-14
+          - os: macos-latest   # Apple Silicon; the pinned macos-14 image is no longer offered
             name: macos-arm64
     runs-on: ${{ matrix.os }}
     steps:
@@ -64,6 +64,8 @@ jobs:
         if: runner.os == 'macOS'
         run: |
           v=$(python -c "import semiseg; print(semiseg.__version__)")
+          arch=$(uname -m)
+          test "$arch" = arm64 || { echo "expected an Apple Silicon runner, got $arch"; exit 1; }
           hdiutil create -volname SemiSeg -srcfolder dist/SemiSeg.app -ov -format UDZO "dist/SemiSeg-$v-macos-arm64.dmg"
       - uses: actions/upload-artifact@v4
         with:

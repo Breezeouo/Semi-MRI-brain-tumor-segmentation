@@ -19,7 +19,9 @@ ArchitecturesInstallIn64BitMode=x64compatible
 DisableProgramGroupPage=yes
 
 [Languages]
-Name: "chinesetraditional"; MessagesFile: "compiler:Languages\ChineseTraditional.isl"
+; ChineseTraditional.isl is an unofficial translation that Inno Setup does not install; it is kept next to this script
+; (from jrsoftware/issrc tag is-6_7_1, Files/Languages/Unofficial).
+Name: "chinesetraditional"; MessagesFile: "ChineseTraditional.isl"
 Name: "english"; MessagesFile: "compiler:Default.isl"
 
 [Tasks]
