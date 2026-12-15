@@ -72,11 +72,42 @@ class Canvas(QWidget):
         self.setFocusPolicy(Qt.StrongFocus)
         self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
         self.setMinimumSize(160, 160)
-        self.zoom = 1.0
-        self.pan = QPointF(0, 0)
+        self._zoom = 1.0                   # used only when the viewports are not linked
+        self._pan = (0.0, 0.0)
         self._drag = None
         self._lut = None
         self._lut_alpha = None
+
+    # ---- zoom / pan (shared per plane through ViewState when linked)
+    @property
+    def zoom(self) -> float:
+        st = self.view.state
+        return st.zoom.get(self.view.plane, 1.0) if st.link_views else self._zoom
+
+    @zoom.setter
+    def zoom(self, value: float):
+        st = self.view.state
+        if st.link_views:
+            st.zoom[self.view.plane] = value
+            st.changed.emit()          # repaint the other viewports of this plane
+        else:
+            self._zoom = value
+        self.update()
+
+    @property
+    def pan_frac(self):
+        st = self.view.state
+        return st.pan.get(self.view.plane, (0.0, 0.0)) if st.link_views else self._pan
+
+    @pan_frac.setter
+    def pan_frac(self, value):
+        st = self.view.state
+        if st.link_views:
+            st.pan[self.view.plane] = (float(value[0]), float(value[1]))
+            st.changed.emit()
+        else:
+            self._pan = (float(value[0]), float(value[1]))
+        self.update()
 
     # ---- geometry
     def image_rect(self, shape2d, pix):
@@ -86,9 +117,14 @@ class Canvas(QWidget):
         avail_w, avail_h = max(1, self.width()), max(1, self.height())
         scale = min(avail_w / phys_w, avail_h / phys_h) * self.zoom
         dw, dh = phys_w * scale, phys_h * scale
-        x0 = (avail_w - dw) / 2 + self.pan.x()
-        y0 = (avail_h - dh) / 2 + self.pan.y()
+        fx, fy = self.pan_frac
+        x0 = (avail_w - dw) / 2 + fx * dw
+        y0 = (avail_h - dh) / 2 + fy * dh
         return QRectF(x0, y0, dw, dh)
+
+    def _current_rect(self):
+        st = self.view.state
+        return self.image_rect(self.view.current_shape2d(), pixel_spacing(st.case.spacing_zyx, self.view.plane))
 
     def widget_to_rc(self, pos):
         st = self.view.state
@@ -208,7 +244,9 @@ class Canvas(QWidget):
         self.setFocus()
         b = ev.button()
         if b == Qt.MiddleButton or (b == Qt.LeftButton and ev.modifiers() & Qt.AltModifier):
-            self._drag = ("pan", ev.position(), QPointF(self.pan))
+            if self.view.state.case is not None:
+                r = self._current_rect()
+                self._drag = ("pan", ev.position(), (self.pan_frac, r.width(), r.height()))
         elif b == Qt.RightButton:
             st = self.view.state
             if st.case is not None:
@@ -231,8 +269,8 @@ class Canvas(QWidget):
         kind, start, ref = self._drag
         if kind == "pan":
             d = ev.position() - start
-            self.pan = ref + d
-            self.update()
+            (fx, fy), dw, dh = ref
+            self.pan_frac = (fx + d.x() / max(dw, 1.0), fy + d.y() / max(dh, 1.0))
         elif kind == "wl":
             lo, hi = ref
             width, level = hi - lo, (hi + lo) / 2
@@ -259,7 +297,6 @@ class Canvas(QWidget):
         steps = ev.angleDelta().y() / 120.0
         if ev.modifiers() & Qt.ControlModifier:
             self.zoom = float(min(20.0, max(0.25, self.zoom * (1.15 ** steps))))
-            self.update()
         else:
             self.view.step_slice(-1 if steps > 0 else 1)
 
@@ -271,17 +308,20 @@ class Canvas(QWidget):
             self.view.step_slice(1)
         elif k in (Qt.Key_Plus, Qt.Key_Equal):
             self.zoom = min(20.0, self.zoom * 1.25)
-            self.update()
         elif k == Qt.Key_Minus:
             self.zoom = max(0.25, self.zoom / 1.25)
-            self.update()
         elif k == Qt.Key_R:
             self.reset_view()
         else:
             super().keyPressEvent(ev)
 
     def reset_view(self):
-        self.zoom, self.pan = 1.0, QPointF(0, 0)
+        """R: back to the fitted view (for every linked viewport of this plane)."""
+        st = self.view.state
+        self._zoom, self._pan = 1.0, (0.0, 0.0)
+        if st.link_views:
+            st.reset_views(self.view.plane)
+            st.changed.emit()
         self.update()
 
 
@@ -339,7 +379,10 @@ class SliceView(QWidget):
 
     def _plane_changed(self, i):
         self.plane = self.plane_box.itemData(i)
-        self.canvas.reset_view()
+        if self.state.link_views:   # join the zoom / pan the other viewports of this plane already use
+            self.canvas.update()
+        else:
+            self.canvas.reset_view()
 
     def set_seq(self, seq):
         i = self.seq_box.findData(seq)

@@ -22,10 +22,24 @@ class ViewState(QObject):
         self.outline = False
         self.label_visible = {k: True for k in LABELS}
         self.crosshair = True
+        # Zoom and pan shared by every viewport that shows the same plane, so two sequences side by side stay
+        # aligned while one of them is zoomed or dragged. Pan is a fraction of the displayed image size, which keeps
+        # the same anatomy at the same place in viewports of the same size.
+        self.link_views = True
+        self.zoom = {}                        # plane -> zoom factor (1 = fit)
+        self.pan = {}                         # plane -> (fx, fy)
+
+    def reset_views(self, plane: str | None = None):
+        for d in (self.zoom, self.pan):
+            if plane is None:
+                d.clear()
+            else:
+                d.pop(plane, None)
 
     def set_case(self, case):
         self.case = case
         self.window.clear()
+        self.reset_views()
         z, y, x = case.shape
         self.cursor = [z // 2, y // 2, x // 2]
         lab = case.layers.get("manual")

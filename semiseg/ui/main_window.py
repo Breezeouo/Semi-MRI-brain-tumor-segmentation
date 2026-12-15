@@ -323,12 +323,36 @@ class MainWindow(QMainWindow):
         b = QPushButton("自動亮度")
         b.clicked.connect(self._wl_auto)
         f3.addRow("", b)
+        self.link_views = QCheckBox("各視窗同步縮放與平移（同一切面）")
+        self.link_views.setChecked(True)
+        self.link_views.setToolTip("開啟時，放大或拖曳任一視窗，其他顯示相同切面的視窗會一起移動，方便對照不同序列。")
+        self.link_views.toggled.connect(self._link_views_changed)
+        f3.addRow("", self.link_views)
         b2 = QPushButton("重設縮放與平移（R）")
-        b2.clicked.connect(lambda: [x.canvas.reset_view() for x in self.grid.views])
+        b2.clicked.connect(self._reset_all_views)
         f3.addRow("", b2)
         v.addWidget(g3)
         v.addStretch(1)
         return w
+
+    def _reset_all_views(self):
+        self.state.reset_views()
+        for v in self.grid.views:
+            v.canvas.reset_view()
+
+    def _link_views_changed(self, on: bool):
+        """Turning linking on lines every viewport up on the active one; turning it off keeps the current view."""
+        st, act = self.state, self.grid.active.canvas
+        if on:
+            z, p = act._zoom, act._pan
+            st.link_views = True
+            st.reset_views()
+            st.zoom[self.grid.active.plane], st.pan[self.grid.active.plane] = z, p
+        else:
+            for v in self.grid.views:
+                v.canvas._zoom, v.canvas._pan = v.canvas.zoom, v.canvas.pan_frac
+            st.link_views = False
+        st.changed.emit()
 
     def _lesion_tab(self):
         w = QWidget()
@@ -487,8 +511,7 @@ class MainWindow(QMainWindow):
         self.dirty = False
         self.state.set_case(case)
         self.grid.refresh_sequences()
-        for v in self.grid.views:
-            v.canvas.reset_view()
+        self._reset_all_views()
         default_layer = MANUAL if MANUAL in case.layers else next(iter(sorted(case.layers)), MANUAL)
         self._refresh_layers(select=default_layer)
         self.status_box.blockSignals(True)
