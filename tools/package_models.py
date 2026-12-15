@@ -1,4 +1,4 @@
-"""Zip model bundles for distribution (one zip per bundle; V2 split into fold 0 and the other folds).
+"""Zip model bundles for distribution (one zip per bundle; a multi-fold bundle over 1.5 GB is split into fold 0 and the other folds).
 
     python tools/package_models.py <models_dir> <out_dir>
 """
@@ -20,9 +20,10 @@ def main(models_dir, out_dir):
     for b in sorted(p for p in models.iterdir() if (p / "model.json").exists()):
         common = [f for f in b.iterdir() if f.is_file()]
         folds = sorted(p for p in b.iterdir() if p.is_dir() and p.name.startswith("fold_"))
-        if b.name == "V2" and len(folds) > 1:
+        size = sum(f.stat().st_size for d in folds for f in d.rglob("*") if f.is_file())
+        if len(folds) > 1 and size > 1.5e9:  # keep each zip under the 2 GB per-file limit of most hosts
             zip_dir(common + list(folds[0].rglob("*")), b, out / f"SemiSeg-model-{b.name}-fold0.zip")
-            zip_dir([f for d in folds[1:] for f in d.rglob("*")], b, out / f"SemiSeg-model-{b.name}-folds1-4.zip")
+            zip_dir([f for d in folds[1:] for f in d.rglob("*")], b, out / f"SemiSeg-model-{b.name}-folds1-{len(folds) - 1}.zip")
         else:
             zip_dir(common + [f for d in folds for f in d.rglob("*")], b, out / f"SemiSeg-model-{b.name}.zip")
 

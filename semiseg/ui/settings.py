@@ -30,7 +30,7 @@ class AppSettings:
     DEFAULTS = {
         "models_dir": None, "workspace": str(Path.home() / "SemiSeg" / "workspace"), "annotator": "",
         "threads": max(1, (os.cpu_count() or 2)), "device": "auto", "speed": "fast", "tta": False,
-        "v2_all_folds": False, "skull_strip": "auto", "register": True, "autosave_s": 60,
+        "skull_strip": "auto", "register": True, "autosave_s": 60,
     }
 
     def __init__(self):
@@ -56,10 +56,7 @@ class AppSettings:
     def inference_settings(self, bundles) -> dict:
         dev = self.get("device")
         dev = best_device() if dev == "auto" else dev
-        folds = {}
-        for b in bundles:
-            if b.name == "V2" and self.get("v2_all_folds"):
-                folds[b.name] = b.folds
+        folds = {}  # every bundle uses its default folds (V2: acq fold 0; V2-ENS: all 5)
         return {"threads": self.get("threads"), "device": dev, "tta": self.get("tta"), "skull_strip": self.get("skull_strip"),
                 "tile_step": 0.75 if self.get("speed") == "fast" else 0.5, "folds": folds}
 
@@ -94,9 +91,6 @@ class SettingsDialog(QDialog):
         self.tta = QCheckBox("鏡像測試時增強 TTA（較準但 CPU 上慢約 8 倍）")
         self.tta.setChecked(settings.get("tta"))
         form.addRow("", self.tta)
-        self.v2all = QCheckBox("V2 使用全部 5 個 fold（較穩定但慢 5 倍）")
-        self.v2all.setChecked(settings.get("v2_all_folds"))
-        form.addRow("", self.v2all)
         self.skull = QComboBox()
         for label, val in (("自動判斷（背景為 0 視為已去顱骨）", "auto"), ("一律執行 HD-BET", "always"), ("不執行", "never")):
             self.skull.addItem(label, val)
@@ -129,7 +123,6 @@ class SettingsDialog(QDialog):
         s.set("device", self.device.currentData())
         s.set("speed", self.speed.currentData())
         s.set("tta", self.tta.isChecked())
-        s.set("v2_all_folds", self.v2all.isChecked())
         s.set("skull_strip", self.skull.currentData())
         s.set("register", self.register.isChecked())
         super().accept()

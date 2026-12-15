@@ -183,14 +183,14 @@ class MainWindow(QMainWindow):
         b.clicked.connect(self.start_manual_from_layer)
         row.addWidget(b)
         gl.addLayout(row)
-        self.merge_btn = QPushButton("合併：V2 病灶 ＋ D007 水腫 → 人工標註")
+        self.merge_btn = QPushButton("合併：V2 病灶 ＋ D007 水腫 → 人工標註（V2 未執行時用 V2-ENS）")
         self.merge_btn.clicked.connect(self.merge_models)
         gl.addWidget(self.merge_btn)
         b2 = QPushButton("清空人工標註")
         b2.clicked.connect(self.clear_manual)
         gl.addWidget(b2)
         v.addWidget(g)
-        hint = QLabel("提示：CPU 上一次推論約需數分鐘；「設定」可調整執行緒、速度與 fold 數。D007 需要四個序列，V2 只需 T1c。")
+        hint = QLabel("提示：CPU 上一次推論約需數分鐘；「設定」可調整執行緒與速度。D007 需要四個序列，V2 只需 T1c；V2-ENS 為五折集成，敏感度較高但慢約 5 倍、偽陽性較多。")
         hint.setWordWrap(True)
         v.addWidget(hint)
         v.addStretch(1)
@@ -402,7 +402,7 @@ class MainWindow(QMainWindow):
         h = mb.addMenu("說明")
         self._act(h, "操作說明", self.show_help, QKeySequence.HelpContents)
         self._act(h, "關於", lambda: QMessageBox.about(self, "關於 SemiSeg", f"SemiSeg {__version__}\n半自動腦瘤分割標註系統\n"
-                                                         "nnU-Net v2 模型（D007、V2）＋ HD-BET；BraTS 2023 標籤規則。\n僅供研究使用，非醫療器材。"))
+                                                         "nnU-Net v2 模型（D007、V2、V2-ENS）＋ HD-BET；BraTS 2023 標籤規則。\n僅供研究使用，非醫療器材。"))
 
     def _act(self, menu, text, fn, shortcut=None):
         a = QAction(text, self)
@@ -545,7 +545,7 @@ class MainWindow(QMainWindow):
             if n != MANUAL:
                 self.start_from.addItem(layer_title(n), n)
         self._overlay_changed()
-        have = self.case is not None and model_layer("V2") in self.case.layers and model_layer("D007") in self.case.layers
+        have = self.case is not None and self._lesion_layer() is not None and model_layer("D007") in self.case.layers
         self.merge_btn.setEnabled(bool(have))
 
     def _refresh_models(self):
@@ -608,16 +608,24 @@ class MainWindow(QMainWindow):
         self.case.log("start_from", layer=name)
         self._after_edit(select=MANUAL)
 
+    def _lesion_layer(self):
+        """Layer name of the metastasis model to merge: V2 (acq, default) if run, else V2-ENS."""
+        for name in ("V2", "V2-ENS"):
+            if self.case is not None and model_layer(name) in self.case.layers:
+                return model_layer(name)
+        return None
+
     def merge_models(self):
         c = self.case
-        v2, d7 = c.layers.get(model_layer("V2")), c.layers.get(model_layer("D007"))
+        src = self._lesion_layer()
+        v2, d7 = (c.layers.get(src) if src else None), c.layers.get(model_layer("D007"))
         if v2 is None or d7 is None:
             return
         merged = v2.copy()
         merged[(merged == 0) & (d7 == SNFH)] = SNFH
         man = c.ensure_manual()
         self.undo.push(MANUAL, man, editing.replace_all(man, merged))
-        c.log("start_from", layer="merge V2 lesions + D007 edema")
+        c.log("start_from", layer=f"merge {src} lesions + D007 edema")
         self._after_edit(select=MANUAL)
 
     def clear_manual(self):

@@ -4,4 +4,4 @@ A technician loads an MRI examination (DICOM or NIfTI, any subset of t1n / t1c /
 lets an nnU-Net model propose a segmentation on the CPU, corrects it, writes a case note and
 exports the case in BraTS 2023 layout at the native resolution of the reference sequence.
 """
-__version__ = "0.1.0"
+__version__ = "0.2.0"

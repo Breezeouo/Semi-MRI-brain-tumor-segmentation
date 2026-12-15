@@ -15,7 +15,7 @@ resolution of the reference sequence. Windows and macOS installers are built by 
 | 序列辨識 | DICOM 依序列描述與 TR/TE/TI 自動判斷，不確定者標黃色請人工確認；NIfTI 依檔名（BraTS 2021/2023、nnU-Net 命名） |
 | 尺度 | 以參考序列（T1c 優先）的**原始網格與解析度**為準，不重新取樣到 1 mm；其他序列剛體對位後重取樣到該網格 |
 | 檢視器 | 1×1、1×2、2×1、2×2 版面；每格可選序列與切面（軸狀／冠狀／矢狀）；滾輪換切片、縮放、平移、亮度對比；十字線同步；遮罩開關、透明度、輪廓模式、各標籤顯示切換 |
-| 模型 | **D007**（BraTS 膠質瘤＋腦膜瘤，需四序列，輸出 NCR/SNFH/ET）與 **V2**（腦轉移，只需 T1c，輸出 NCR/ET）；未去顱骨的影像自動以 HD-BET 去顱骨 |
+| 模型 | **D007**（BraTS 膠質瘤＋腦膜瘤，需四序列，輸出 NCR/SNFH/ET）與 **V2**（腦轉移，預設 acq_f0 模型，只需 T1c，輸出 NCR/ET），另可選 **V2-ENS**（五折集成，篩檢用）；未去顱骨的影像自動以 HD-BET 去顱骨 |
 | 人工標註 | 以模型結果為起點修改：2D/3D 畫筆、橡皮擦、亮度範圍限制、填洞、點選刪除整顆病灶、復原/重做、自動存檔；病灶清單附模型信心 |
 | 注釋 | 案例層級文字備註、狀態（未處理／模型完成／標註中／已完成）、標註者 |
 | 輸出 | BraTS 2023 格式：`<ID>-t1n/t1c/t2w/t2f.nii.gz`、`<ID>-seg.nii.gz`，可選「模型」「人工」或「兩者」，另附 `<ID>-annotation.json`（備註、模型紀錄、人工與模型一致度）；不輸出病人識別資訊 |
@@ -25,7 +25,7 @@ resolution of the reference sequence. Windows and macOS installers are built by 
 ## 安裝
 
 1. 從 [Releases](../../releases) 下載安裝檔：Windows `SemiSeg-Setup-…-windows-x64.exe`，macOS (Apple Silicon) `SemiSeg-…-macos-arm64.dmg`。
-2. 取得模型套件（`HD-BET`、`D007`、`V2` 三個資料夾，權重不放在 git 中），放到 `models` 資料夾，或在程式的「檔案 → 設定」指定位置。
+2. 取得模型套件（`HD-BET`、`D007`、`V2` 三個資料夾，`V2-ENS` 可選；權重不放在 git 中，也不在 Releases 中），放到 `models` 資料夾，或在程式的「檔案 → 設定」指定位置。
 3. 第一次開啟：Windows 若出現 SmartScreen，按「其他資訊 → 仍要執行」；macOS 請在 Finder 對 SemiSeg 按右鍵 →「打開」。
 
 詳細操作見 [docs/USER_GUIDE_zh-TW.md](docs/USER_GUIDE_zh-TW.md)。
